@@ -1,0 +1,211 @@
+.app {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header {
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+
+.app-title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #1a1a2e;
+}
+
+.app-subtitle {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  color: #6b7280;
+}
+
+.app-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rem;
+}
+
+/* ── 录音按钮 ── */
+.record-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.record-btn-inner {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #6366f1, #4f46e5);
+  box-shadow:
+    0 8px 24px rgba(79, 70, 229, 0.35),
+    0 2px 8px rgba(79, 70, 229, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.record-btn:hover .record-btn-inner {
+  transform: scale(1.04);
+  box-shadow:
+    0 12px 32px rgba(79, 70, 229, 0.4),
+    0 4px 12px rgba(79, 70, 229, 0.25);
+}
+
+.record-btn:active .record-btn-inner {
+  transform: scale(0.96);
+}
+
+.record-icon {
+  width: 44px;
+  height: 44px;
+  fill: #ffffff;
+}
+
+.record-label {
+  font-size: 0.875rem;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+/* ── 结果面板 ── */
+.result-panel {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 1.25rem 1.25rem 1rem;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.06),
+    0 4px 16px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.result-heading {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.result-block + .result-block {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #f3f4f6;
+}
+
+.result-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9ca3af;
+}
+
+.result-text {
+  margin: 0;
+  font-size: 0.925rem;
+  line-height: 1.65;
+  color: #374151;
+}
+
+/* ── POI 列表 ── */
+.poi-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.poi-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.poi-rank {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.poi-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.poi-name {
+  font-size: 0.925rem;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.poi-address {
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.poi-distance {
+  font-size: 0.75rem;
+  color: #9ca3af;
+}
+
+/* ── 播放按钮 ── */
+.play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  border: none;
+  border-radius: 999px;
+  background: #1a1a2e;
+  color: #ffffff;
+  font-size: 0.925rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.play-btn:hover:not(:disabled) {
+  background: #2d2d44;
+}
+
+.play-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.play-icon {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
