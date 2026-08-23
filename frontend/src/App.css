@@ -221,6 +221,36 @@
   word-break: break-all;
 }
 
+.extract-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.extract-info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.extract-info-item dt {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9ca3af;
+}
+
+.extract-info-item dd {
+  margin: 0;
+  font-size: 0.925rem;
+  font-weight: 600;
+  color: #1f2937;
+  line-height: 1.5;
+}
+
 /* ── POI 列表 ── */
 .poi-list {
   list-style: none;

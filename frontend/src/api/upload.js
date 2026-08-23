@@ -1,8 +1,4 @@
-import axios from 'axios'
-
-const api = axios.create({
-  baseURL: 'http://localhost:8003',
-})
+import api from './client'
 
 export async function uploadAudio(blob, mimeType) {
   const extension = mimeType.includes('webm') ? 'webm' : 'audio'
