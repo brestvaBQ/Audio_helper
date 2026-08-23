@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react'
+import { recognizeAudio } from './api/asr'
+import { extractInfo } from './api/extract'
+import { searchPlaces } from './api/search'
 import { uploadAudio } from './api/upload'
 import { useRecorder } from './hooks/useRecorder'
 import './App.css'
 
-const MOCK_DATA = {
-  transcript:
-    '我在杭州东站，朋友在西湖龙翔桥地铁站，帮我们找个中间的咖啡店。',
-  reply:
-    '根据你们的位置，建议在中间区域碰面。首推「星巴克（凤起路店）」，距中点约 320 米；备选「瑞幸咖啡（武林广场店）」约 580 米、「Manner Coffee（延安路店）」约 910 米。',
-  pois: [
-    { name: '星巴克（凤起路店）', address: '杭州市下城区凤起路 407 号', distance: '320 米' },
-    { name: '瑞幸咖啡（武林广场店）', address: '杭州市拱墅区武林广场 B1', distance: '580 米' },
-    { name: 'Manner Coffee（延安路店）', address: '杭州市上城区延安路 292 号', distance: '910 米' },
-  ],
+const MOCK_REPLY =
+  '根据你们的位置，建议在中间区域碰面。首推「星巴克（凤起路店）」，距中点约 320 米；备选「瑞幸咖啡（武林广场店）」约 580 米、「Manner Coffee（延安路店）」约 910 米。'
+
+function getErrorMessage(err, fallback) {
+  const detail = err.response?.data?.detail
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail[0]?.msg || fallback
+  }
+  return err.message || fallback
 }
 
 function App() {
@@ -20,36 +23,97 @@ function App() {
   const [uploadStatus, setUploadStatus] = useState('idle')
   const [uploadedFilename, setUploadedFilename] = useState(null)
   const [uploadError, setUploadError] = useState(null)
+  const [asrStatus, setAsrStatus] = useState('idle')
+  const [transcript, setTranscript] = useState(null)
+  const [asrError, setAsrError] = useState(null)
+  const [extractStatus, setExtractStatus] = useState('idle')
+  const [extracted, setExtracted] = useState(null)
+  const [extractError, setExtractError] = useState(null)
+  const [searchStatus, setSearchStatus] = useState('idle')
+  const [searchResult, setSearchResult] = useState(null)
+  const [searchError, setSearchError] = useState(null)
   const { isRecording, recording, error, startRecording, stopRecording } = useRecorder()
 
   useEffect(() => {
     if (!recording?.blob) return undefined
 
     let cancelled = false
-    setUploadStatus('uploading')
-    setUploadedFilename(null)
-    setUploadError(null)
 
-    uploadAudio(recording.blob, recording.mimeType)
-      .then((data) => {
+    const run = async () => {
+      setUploadStatus('uploading')
+      setUploadedFilename(null)
+      setUploadError(null)
+      setAsrStatus('idle')
+      setTranscript(null)
+      setAsrError(null)
+      setExtractStatus('idle')
+      setExtracted(null)
+      setExtractError(null)
+      setSearchStatus('idle')
+      setSearchResult(null)
+      setSearchError(null)
+
+      let uploadCompleted = false
+      let asrCompleted = false
+      let extractCompleted = false
+
+      try {
+        const uploadData = await uploadAudio(recording.blob, recording.mimeType)
         if (cancelled) return
-        if (data.success) {
-          setUploadedFilename(data.filename)
-          setUploadStatus('success')
-        } else {
+
+        if (!uploadData.success) {
           setUploadError('上传失败，请重试')
           setUploadStatus('error')
+          return
         }
-      })
-      .catch((err) => {
+
+        uploadCompleted = true
+        setUploadedFilename(uploadData.filename)
+        setUploadStatus('success')
+
+        setAsrStatus('pending')
+        const asrData = await recognizeAudio(recording.blob, recording.mimeType)
         if (cancelled) return
-        const message =
-          err.response?.data?.detail ||
-          err.message ||
-          '上传失败，请确认后端已启动'
-        setUploadError(message)
-        setUploadStatus('error')
-      })
+
+        asrCompleted = true
+        setTranscript(asrData.text)
+        setAsrStatus('success')
+
+        setExtractStatus('pending')
+        const extractData = await extractInfo(asrData.text)
+        if (cancelled) return
+
+        extractCompleted = true
+        setExtracted(extractData)
+        setExtractStatus('success')
+
+        setSearchStatus('pending')
+        const placesData = await searchPlaces(extractData)
+        if (cancelled) return
+
+        setSearchResult(placesData)
+        setSearchStatus('success')
+      } catch (err) {
+        if (cancelled) return
+
+        const message = getErrorMessage(err, '处理失败，请重试')
+        if (extractCompleted) {
+          setSearchError(message)
+          setSearchStatus('error')
+        } else if (asrCompleted) {
+          setExtractError(message)
+          setExtractStatus('error')
+        } else if (uploadCompleted) {
+          setAsrError(message)
+          setAsrStatus('error')
+        } else {
+          setUploadError(message)
+          setUploadStatus('error')
+        }
+      }
+    }
+
+    run()
 
     return () => {
       cancelled = true
@@ -162,28 +226,78 @@ function App() {
 
           <div className="result-block">
             <h3 className="result-label">识别文字</h3>
-            <p className="result-text">{MOCK_DATA.transcript}</p>
+            {asrStatus === 'pending' && (
+              <p className="result-text">正在识别语音…</p>
+            )}
+            {asrStatus === 'success' && transcript && (
+              <p className="result-text">{transcript}</p>
+            )}
+            {asrStatus === 'error' && asrError && (
+              <p className="recording-error">{asrError}</p>
+            )}
+            {asrStatus === 'idle' && uploadStatus !== 'success' && (
+              <p className="result-text result-text--muted">上传成功后将自动识别</p>
+            )}
           </div>
 
           <div className="result-block">
-            <h3 className="result-label">推荐回复</h3>
-            <p className="result-text">{MOCK_DATA.reply}</p>
+            <h3 className="result-label">提取信息</h3>
+            {extractStatus === 'pending' && (
+              <p className="result-text">正在提取地址和意图…</p>
+            )}
+            {extractStatus === 'success' && extracted && (
+              <dl className="extract-info">
+                <div className="extract-info-item">
+                  <dt>我的地址</dt>
+                  <dd>{extracted.address_a}</dd>
+                </div>
+                <div className="extract-info-item">
+                  <dt>朋友地址</dt>
+                  <dd>{extracted.address_b}</dd>
+                </div>
+                <div className="extract-info-item">
+                  <dt>碰面意图</dt>
+                  <dd>{extracted.category}</dd>
+                </div>
+              </dl>
+            )}
+            {extractStatus === 'error' && extractError && (
+              <p className="recording-error">{extractError}</p>
+            )}
+            {extractStatus === 'idle' && asrStatus !== 'success' && (
+              <p className="result-text result-text--muted">识别成功后将自动提取</p>
+            )}
           </div>
 
           <div className="result-block">
             <h3 className="result-label">推荐地点（Top 3）</h3>
-            <ul className="poi-list">
-              {MOCK_DATA.pois.map((poi, index) => (
-                <li key={poi.name} className="poi-item">
-                  <span className="poi-rank">{index + 1}</span>
-                  <div className="poi-info">
-                    <span className="poi-name">{poi.name}</span>
-                    <span className="poi-address">{poi.address}</span>
-                    <span className="poi-distance">距中点 {poi.distance}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {searchStatus === 'pending' && (
+              <p className="result-text">正在搜索中点附近的地点…</p>
+            )}
+            {searchStatus === 'success' && searchResult?.pois?.length > 0 && (
+              <ul className="poi-list">
+                {searchResult.pois.map((poi, index) => (
+                  <li key={`${poi.name}-${index}`} className="poi-item">
+                    <span className="poi-rank">{index + 1}</span>
+                    <div className="poi-info">
+                      <span className="poi-name">{poi.name}</span>
+                      <span className="poi-address">{poi.address}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {searchStatus === 'error' && searchError && (
+              <p className="recording-error">{searchError}</p>
+            )}
+            {searchStatus === 'idle' && extractStatus !== 'success' && (
+              <p className="result-text result-text--muted">提取成功后将自动搜索地点</p>
+            )}
+          </div>
+
+          <div className="result-block">
+            <h3 className="result-label">推荐回复</h3>
+            <p className="result-text">{MOCK_REPLY}</p>
           </div>
         </section>
 
