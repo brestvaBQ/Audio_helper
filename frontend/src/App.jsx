@@ -1,13 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { recognizeAudio } from './api/asr'
 import { extractInfo } from './api/extract'
+import { finalizeReply } from './api/finalize'
 import { searchPlaces } from './api/search'
 import { uploadAudio } from './api/upload'
 import { useRecorder } from './hooks/useRecorder'
+import { createAudioUrlFromBase64 } from './utils/audio'
 import './App.css'
-
-const MOCK_REPLY =
-  '根据你们的位置，建议在中间区域碰面。首推「星巴克（凤起路店）」，距中点约 320 米；备选「瑞幸咖啡（武林广场店）」约 580 米、「Manner Coffee（延安路店）」约 910 米。'
 
 function getErrorMessage(err, fallback) {
   const detail = err.response?.data?.detail
@@ -32,7 +31,43 @@ function App() {
   const [searchStatus, setSearchStatus] = useState('idle')
   const [searchResult, setSearchResult] = useState(null)
   const [searchError, setSearchError] = useState(null)
+  const [finalizeStatus, setFinalizeStatus] = useState('idle')
+  const [replyText, setReplyText] = useState(null)
+  const [replyAudioUrl, setReplyAudioUrl] = useState(null)
+  const [finalizeError, setFinalizeError] = useState(null)
+  const replyAudioRef = useRef(null)
+  const replyAudioUrlRef = useRef(null)
   const { isRecording, recording, error, startRecording, stopRecording } = useRecorder()
+
+  useEffect(() => {
+    return () => {
+      if (replyAudioUrlRef.current) {
+        URL.revokeObjectURL(replyAudioUrlRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!replyAudioUrl || !replyAudioRef.current) return undefined
+
+    const audio = replyAudioRef.current
+    setIsPlaying(true)
+
+    const playPromise = audio.play()
+    if (playPromise) {
+      playPromise
+        .catch(() => {
+          setIsPlaying(false)
+        })
+    }
+
+    const handleEnded = () => setIsPlaying(false)
+    audio.addEventListener('ended', handleEnded)
+
+    return () => {
+      audio.removeEventListener('ended', handleEnded)
+    }
+  }, [replyAudioUrl])
 
   useEffect(() => {
     if (!recording?.blob) return undefined
@@ -52,10 +87,20 @@ function App() {
       setSearchStatus('idle')
       setSearchResult(null)
       setSearchError(null)
+      setFinalizeStatus('idle')
+      setReplyText(null)
+      setFinalizeError(null)
+
+      if (replyAudioUrlRef.current) {
+        URL.revokeObjectURL(replyAudioUrlRef.current)
+        replyAudioUrlRef.current = null
+      }
+      setReplyAudioUrl(null)
 
       let uploadCompleted = false
       let asrCompleted = false
       let extractCompleted = false
+      let searchCompleted = false
 
       try {
         const uploadData = await uploadAudio(recording.blob, recording.mimeType)
@@ -91,13 +136,34 @@ function App() {
         const placesData = await searchPlaces(extractData)
         if (cancelled) return
 
+        searchCompleted = true
         setSearchResult(placesData)
         setSearchStatus('success')
+
+        setFinalizeStatus('pending')
+        const finalizeData = await finalizeReply({
+          midpoint: placesData.midpoint,
+          pois: placesData.pois,
+          category: extractData.category,
+        })
+        if (cancelled) return
+
+        const audioUrl = createAudioUrlFromBase64(
+          finalizeData.audio_base64,
+          finalizeData.audio_mime,
+        )
+        replyAudioUrlRef.current = audioUrl
+        setReplyText(finalizeData.reply_text)
+        setReplyAudioUrl(audioUrl)
+        setFinalizeStatus('success')
       } catch (err) {
         if (cancelled) return
 
         const message = getErrorMessage(err, '处理失败，请重试')
-        if (extractCompleted) {
+        if (searchCompleted) {
+          setFinalizeError(message)
+          setFinalizeStatus('error')
+        } else if (extractCompleted) {
           setSearchError(message)
           setSearchStatus('error')
         } else if (asrCompleted) {
@@ -132,9 +198,12 @@ function App() {
   }
 
   const handlePlayClick = () => {
+    if (!replyAudioRef.current) return
     setIsPlaying(true)
-    window.alert('语音播放功能下一步实现')
-    setIsPlaying(false)
+    replyAudioRef.current.currentTime = 0
+    replyAudioRef.current.play().catch(() => {
+      setIsPlaying(false)
+    })
   }
 
   return (
@@ -297,7 +366,18 @@ function App() {
 
           <div className="result-block">
             <h3 className="result-label">推荐回复</h3>
-            <p className="result-text">{MOCK_REPLY}</p>
+            {finalizeStatus === 'pending' && (
+              <p className="result-text">正在生成播报语并合成语音…</p>
+            )}
+            {finalizeStatus === 'success' && replyText && (
+              <p className="result-text">{replyText}</p>
+            )}
+            {finalizeStatus === 'error' && finalizeError && (
+              <p className="recording-error">{finalizeError}</p>
+            )}
+            {finalizeStatus === 'idle' && searchStatus !== 'success' && (
+              <p className="result-text result-text--muted">搜索成功后将自动生成播报</p>
+            )}
           </div>
         </section>
 
@@ -305,13 +385,17 @@ function App() {
           type="button"
           className="play-btn"
           onClick={handlePlayClick}
-          disabled={isPlaying}
+          disabled={!replyAudioUrl || isPlaying}
         >
           <svg className="play-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11.04-6.86a1 1 0 0 0 0-1.72L9.5 4.28A1 1 0 0 0 8 5.14z" />
           </svg>
-          播放语音回复
+          {isPlaying ? '正在播放…' : '播放语音回复'}
         </button>
+
+        {replyAudioUrl && (
+          <audio ref={replyAudioRef} src={replyAudioUrl} preload="auto" className="reply-audio" />
+        )}
       </main>
     </div>
   )
