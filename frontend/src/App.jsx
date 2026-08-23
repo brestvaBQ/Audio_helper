@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { uploadAudio } from './api/upload'
+import { useRecorder } from './hooks/useRecorder'
 import './App.css'
 
 const MOCK_DATA = {
@@ -15,9 +17,54 @@ const MOCK_DATA = {
 
 function App() {
   const [isPlaying, setIsPlaying] = useState(false)
+  const [uploadStatus, setUploadStatus] = useState('idle')
+  const [uploadedFilename, setUploadedFilename] = useState(null)
+  const [uploadError, setUploadError] = useState(null)
+  const { isRecording, recording, error, startRecording, stopRecording } = useRecorder()
 
-  const handleRecordClick = () => {
-    window.alert('录音功能下一步实现')
+  useEffect(() => {
+    if (!recording?.blob) return undefined
+
+    let cancelled = false
+    setUploadStatus('uploading')
+    setUploadedFilename(null)
+    setUploadError(null)
+
+    uploadAudio(recording.blob, recording.mimeType)
+      .then((data) => {
+        if (cancelled) return
+        if (data.success) {
+          setUploadedFilename(data.filename)
+          setUploadStatus('success')
+        } else {
+          setUploadError('上传失败，请重试')
+          setUploadStatus('error')
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return
+        const message =
+          err.response?.data?.detail ||
+          err.message ||
+          '上传失败，请确认后端已启动'
+        setUploadError(message)
+        setUploadStatus('error')
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [recording])
+
+  const handlePointerDown = (event) => {
+    event.preventDefault()
+    startRecording()
+  }
+
+  const handlePointerUp = () => {
+    if (isRecording) {
+      stopRecording()
+    }
   }
 
   const handlePlayClick = () => {
@@ -36,21 +83,82 @@ function App() {
       <main className="app-main">
         <button
           type="button"
-          className="record-btn"
-          onClick={handleRecordClick}
-          aria-label="开始录音"
+          className={`record-btn${isRecording ? ' record-btn--active' : ''}`}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onContextMenu={(event) => event.preventDefault()}
+          aria-label={isRecording ? '正在录音，松开结束' : '按住说话'}
+          aria-pressed={isRecording}
         >
-          <span className="record-btn-inner">
+          <span className={`record-btn-inner${isRecording ? ' recording' : ''}`}>
             <svg className="record-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3z" />
               <path d="M19 11a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.08A7 7 0 0 0 19 11z" />
             </svg>
           </span>
-          <span className="record-label">按住说话</span>
+          <span className={`record-label${isRecording ? ' recording' : ''}`}>
+            {isRecording ? '录制中，松开结束' : '按住说话'}
+          </span>
         </button>
+
+        {(recording || error) && (
+          <section className="recording-panel" aria-label="录音预览">
+            <h2 className="result-heading">本次录音</h2>
+
+            {error && <p className="recording-error">{error}</p>}
+
+            {recording && (
+              <>
+                <dl className="recording-meta">
+                  <div className="recording-meta-item">
+                    <dt>格式</dt>
+                    <dd>{recording.mimeType}</dd>
+                  </div>
+                  <div className="recording-meta-item">
+                    <dt>时长</dt>
+                    <dd>{recording.durationLabel}</dd>
+                  </div>
+                  <div className="recording-meta-item">
+                    <dt>大小</dt>
+                    <dd>{recording.sizeLabel}</dd>
+                  </div>
+                </dl>
+                <audio
+                  className="recording-player"
+                  controls
+                  src={recording.url}
+                  preload="metadata"
+                >
+                  您的浏览器不支持音频播放
+                </audio>
+              </>
+            )}
+          </section>
+        )}
 
         <section className="result-panel" aria-label="识别与推荐结果">
           <h2 className="result-heading">识别与推荐</h2>
+
+          <div className="result-block">
+            <h3 className="result-label">上传状态</h3>
+            {uploadStatus === 'uploading' && (
+              <p className="result-text">正在上传到服务器…</p>
+            )}
+            {uploadStatus === 'success' && uploadedFilename && (
+              <p className="result-text">
+                上传成功，服务器文件名：
+                <span className="upload-filename">{uploadedFilename}</span>
+              </p>
+            )}
+            {uploadStatus === 'error' && uploadError && (
+              <p className="recording-error">{uploadError}</p>
+            )}
+            {uploadStatus === 'idle' && (
+              <p className="result-text result-text--muted">录完音后将自动上传</p>
+            )}
+          </div>
 
           <div className="result-block">
             <h3 className="result-label">识别文字</h3>

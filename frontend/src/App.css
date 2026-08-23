@@ -44,6 +44,8 @@
   border: none;
   cursor: pointer;
   padding: 0;
+  touch-action: none;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -72,6 +74,33 @@
   transform: scale(0.96);
 }
 
+.record-btn-inner.recording {
+  background: linear-gradient(145deg, #ef4444, #dc2626);
+  box-shadow:
+    0 8px 24px rgba(220, 38, 38, 0.4),
+    0 2px 8px rgba(220, 38, 38, 0.25);
+  animation: record-pulse 1.2s ease-in-out infinite;
+}
+
+.record-btn--active:hover .record-btn-inner {
+  transform: scale(1);
+}
+
+.record-label.recording {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+@keyframes record-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
 .record-icon {
   width: 44px;
   height: 44px;
@@ -82,6 +111,60 @@
   font-size: 0.875rem;
   color: #6b7280;
   font-weight: 500;
+}
+
+/* ── 录音预览 ── */
+.recording-panel {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 1.25rem;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.06),
+    0 4px 16px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.recording-error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #dc2626;
+  line-height: 1.5;
+}
+
+.recording-meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.recording-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.recording-meta-item dt {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9ca3af;
+}
+
+.recording-meta-item dd {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #374151;
+  word-break: break-all;
+}
+
+.recording-player {
+  width: 100%;
+  height: 40px;
 }
 
 /* ── 结果面板 ── */
@@ -123,6 +206,19 @@
   font-size: 0.925rem;
   line-height: 1.65;
   color: #374151;
+}
+
+.result-text--muted {
+  color: #9ca3af;
+}
+
+.upload-filename {
+  display: inline-block;
+  margin-left: 0.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  color: #4f46e5;
+  word-break: break-all;
 }
 
 /* ── POI 列表 ── */
